@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>학급 임원 선거</title>
+  <link href="https://fonts.googleapis.com/css2?family=Nanum+Gothic:wght@400;700;800&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0;}
+    body{font-family:'Nanum Gothic',sans-serif;background:linear-gradient(160deg,#0a1628 0%,#0d2137 55%,#0a1628 100%);min-height:100vh;color:#f0f0f0;}
+    input,select,button,textarea{font-family:'Nanum Gothic',sans-serif;}
+    .page{display:none;min-height:100vh;}.page.active{display:flex;flex-direction:column;}
+    .center{align-items:center;justify-content:center;}
+    .card{background:rgba(255,255,255,0.04);backdrop-filter:blur(10px);border:1.5px solid rgba(255,255,255,0.08);border-radius:24px;padding:28px;}
+    .btn{border:none;border-radius:14px;padding:14px 28px;font-size:16px;font-weight:800;cursor:pointer;width:100%;transition:all .2s;font-family:'Nanum Gothic',sans-serif;}
+    .btn-green{background:linear-gradient(135deg,#52b788,#2d6a4f);color:#fff;box-shadow:0 4px 20px rgba(82,183,136,.35);}
+    .btn-blue{background:linear-gradient(135deg,#1e3a5f,#0d2137);color:#fff;box-shadow:0 4px 20px rgba(77,150,255,.2);}
+    .btn-ghost{background:rgba(255,255,255,0.06);color:#f0f0f0;box-shadow:none;}
+    .btn-red{background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,.25);color:#f87171;box-shadow:none;}
+    .btn:disabled{opacity:.4;cursor:not-allowed;}
+    .input{background:rgba(255,255,255,0.06);border:1.5px solid rgba(255,255,255,0.12);border-radius:12px;padding:12px 16px;color:#f0f0f0;font-size:15px;width:100%;outline:none;}
+    .input::placeholder{color:#4b5563;}.input option{background:#0d2137;}
+    .label{color:#9ca3af;font-size:13px;margin-bottom:6px;display:block;}
+    .topbar{background:rgba(0,0,0,0.35);backdrop-filter:blur(12px);border-bottom:1px solid rgba(255,255,255,0.07);padding:13px 20px;position:sticky;top:0;z-index:10;}
+    .topbar-inner{max-width:640px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:14px;}
+    .topbar-title{font-size:16px;font-weight:800;}.topbar-sub{font-size:12px;color:#6b7280;}
+    .content{max-width:640px;margin:0 auto;padding:24px 16px;width:100%;display:flex;flex-direction:column;gap:20px;}
+    .section-title{font-size:15px;font-weight:800;color:#f0f0f0;margin-bottom:16px;}
+    .gap-col{display:flex;flex-direction:column;gap:12px;}.gap-row{display:flex;gap:10px;}
+    .badge{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:5px 14px;font-size:13px;font-weight:700;}
+    .phase-row{display:flex;align-items:center;gap:14px;padding:16px 18px;border-radius:16px;border:1.5px solid rgba(255,255,255,0.06);transition:all .3s;margin-bottom:10px;}
+    .result-bar-wrap{margin-bottom:18px;}
+    .result-bar-bg{background:rgba(255,255,255,0.06);border-radius:99px;height:12px;overflow:hidden;}
+    .result-bar-fill{height:100%;border-radius:99px;transition:width 1s cubic-bezier(.4,0,.2,1);}
+    .cand-card{border-radius:20px;padding:22px 24px;cursor:pointer;transition:all .22s;display:flex;align-items:center;gap:18px;border:2px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.04);}
+    .cand-avatar{width:60px;height:60px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:26px;}
+    .cand-check{width:28px;height:28px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:14px;color:#fff;transition:all .2s;border:2px solid rgba(255,255,255,0.15);}
+    table{width:100%;border-collapse:collapse;font-size:13px;}
+    th{color:#9ca3af;font-weight:600;text-align:left;padding:8px 10px;white-space:nowrap;font-size:12px;border-bottom:1px solid rgba(255,255,255,0.1);}
+    td{padding:10px;white-space:nowrap;border-bottom:1px solid rgba(255,255,255,0.04);}
+    tr:nth-child(even){background:rgba(255,255,255,0.02);}
+    .tag{padding:2px 9px;border-radius:99px;font-weight:700;font-size:12px;}
+    .mono{font-family:monospace;font-size:11px;letter-spacing:.5px;padding:2px 8px;border-radius:6px;}
+    .confetti-canvas{position:fixed;top:0;left:0;pointer-events:none;z-index:9999;}
+    #toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#1f2937;border:1px solid rgba(255,255,255,0.1);color:#f0f0f0;padding:12px 24px;border-radius:14px;font-size:14px;font-weight:700;z-index:9998;opacity:0;transition:opacity .3s;pointer-events:none;}
+    #toast.show{opacity:1;}
+    .name-search-wrap{position:relative;margin-bottom:4px;}
+    .name-search-wrap .search-icon{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:16px;color:#6b7280;pointer-events:none;}
+    .name-search-input{background:rgba(255,255,255,0.06);border:1.5px solid rgba(255,255,255,0.12);border-radius:14px;padding:14px 16px 14px 40px;color:#f0f0f0;font-size:15px;width:100%;outline:none;}
+    .name-search-input::placeholder{color:#4b5563;}
+    .name-list-container{max-height:52vh;overflow-y:auto;border-radius:18px;border:1.5px solid rgba(255,255,255,0.06);background:rgba(255,255,255,0.02);}
+    .name-list-container::-webkit-scrollbar{width:5px;}.name-list-container::-webkit-scrollbar-thumb{background:rgba(255,255,255,0.12);border-radius:3px;}
+    .name-item{display:flex;align-items:center;gap:14px;padding:15px 18px;border-bottom:1px solid rgba(255,255,255,0.04);cursor:pointer;transition:all .15s;}
+    .name-item:last-child{border-bottom:none;}
+    .name-item:hover:not(.voted){background:rgba(82,183,136,0.08);}
+    .name-item:active:not(.voted){background:rgba(82,183,136,0.15);transform:scale(0.985);}
+    .name-item.voted{opacity:.4;cursor:not-allowed;}
+    .name-num{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#fff;flex-shrink:0;}
+    .name-text{font-size:16px;font-weight:700;color:#f0f0f0;flex:1;}
+    .voted-badge{font-size:11px;font-weight:700;padding:4px 12px;border-radius:99px;background:rgba(255,255,255,0.06);color:#6b7280;flex-shrink:0;}
+    .name-count{font-size:12px;color:#6b7280;text-align:center;padding:8px 0;}
+    .name-empty{text-align:center;color:#4b5563;padding:40px 20px;font-size:14px;}
+    .modal-overlay{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);backdrop-filter:blur(4px);z-index:100;align-items:center;justify-content:center;padding:20px;}
+    .modal-overlay.active{display:flex;}
+    .modal-box{background:linear-gradient(160deg,#0d2137,#0a1628);border:1.5px solid rgba(255,255,255,0.1);border-radius:24px;padding:32px;max-width:380px;width:100%;text-align:center;animation:modalPop .25s cubic-bezier(.4,0,.2,1);}
+    @keyframes modalPop{from{transform:scale(.85);opacity:0;}to{transform:scale(1);opacity:1;}}
+    .modal-box h3{font-size:20px;font-weight:800;margin-bottom:8px;}
+    .modal-box p{color:#9ca3af;font-size:14px;margin-bottom:24px;line-height:1.6;}
+    .modal-box .highlight{font-weight:800;font-size:18px;}
+    .modal-btns{display:flex;gap:10px;}
+    .modal-btns button{flex:1;padding:14px;border-radius:14px;font-size:15px;font-weight:800;cursor:pointer;border:none;font-family:'Nanum Gothic',sans-serif;transition:all .15s;}
+    .modal-btn-cancel{background:rgba(255,255,255,0.06);color:#9ca3af;}
+    .modal-btn-confirm{color:#fff;}
+    .device-blocked{text-align:center;padding:48px 24px;}
+    .device-blocked .icon{font-size:64px;margin-bottom:16px;}
+    .device-blocked h3{font-size:20px;font-weight:800;margin-bottom:10px;color:#f87171;}
+    .device-blocked p{color:#6b7280;font-size:14px;line-height:1.7;margin-bottom:24px;}
+    .device-blocked .voted-info{background:rgba(82,183,136,0.1);border:1px solid rgba(82,183,136,0.2);border-radius:16px;padding:16px;margin-bottom:24px;font-size:14px;color:#52b788;font-weight:700;}
+    .bulk-input{background:rgba(255,255,255,0.06);border:1.5px solid rgba(255,255,255,0.12);border-radius:12px;padding:12px 16px;color:#f0f0f0;font-size:14px;width:100%;outline:none;min-height:120px;resize:vertical;font-family:'Nanum Gothic',sans-serif;line-height:1.8;}
+    .bulk-input::placeholder{color:#4b5563;}
+    .room-card{background:rgba(255,255,255,0.04);border:2px solid rgba(255,255,255,0.08);border-radius:20px;padding:20px;cursor:pointer;transition:all .2s;text-align:center;}
+    .room-card:hover{border-color:#52b788;background:rgba(82,183,136,0.06);transform:translateY(-2px);box-shadow:0 8px 30px rgba(82,183,136,0.15);}
+    .room-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-bottom:20px;}
+    .link-box{background:rgba(255,255,255,0.06);border:1.5px solid rgba(255,255,255,0.1);border-radius:12px;padding:12px 16px;display:flex;align-items:center;gap:10px;margin-top:10px;}
+    .link-box code{flex:1;font-size:11px;color:#52b788;word-break:break-all;font-family:monospace;}
+    .link-box button{background:#52b788;border:none;color:#000;padding:6px 14px;border-radius:8px;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;font-family:'Nanum Gothic',sans-serif;}
+    /* ★ 교실 정보 카드 */
+    .room-info-card{background:linear-gradient(135deg,rgba(82,183,136,0.08),rgba(77,150,255,0.05));border:1.5px solid rgba(82,183,136,0.2);border-radius:20px;padding:20px 24px;margin-bottom:4px;}
+    .room-info-row{display:flex;align-items:center;gap:10px;padding:6px 0;}
+    .room-info-label{font-size:12px;color:#6b7280;width:60px;flex-shrink:0;}
+    .room-info-value{font-size:15px;font-weight:700;color:#f0f0f0;}
+    .room-card .room-school{font-size:11px;color:#9ca3af;margin-bottom:2px;}
+    .room-card .room-class{font-size:20px;font-weight:800;margin-bottom:2px;color:#f0f0f0;}
+    .room-card .room-teacher{font-size:12px;color:#52b788;}
+    .room-card .room-title{font-size:11px;color:#6b7280;margin-top:4px;}
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════════════ ROOM SELECT ═══════════════════════ -->
+<div id="page-room" class="page active center" style="padding:20px;">
+  <div style="max-width:520px;width:100%;text-align:center;">
+    <div style="font-size:64px;margin-bottom:16px;">🏫</div>
+    <h1 style="font-size:26px;font-weight:800;margin-bottom:6px;">학급 임원 선거</h1>
+    <p style="color:#6b7280;margin-bottom:32px;font-size:14px;">자신의 교실을 선택하세요</p>
+    <div class="room-grid" id="room-grid"></div>
+    <div id="room-empty" style="display:none;color:#4b5563;padding:32px 0;">
+      <div style="font-size:40px;margin-bottom:10px;">📭</div>
+      <p style="font-size:14px;">아직 만들어진 교실이 없습니다.</p>
+      <p style="font-size:12px;margin-top:6px;">선생님이 관리자에서 교실을 만들어주세요.</p>
+    </div>
+    <button class="btn btn-ghost" style="font-size:14px;padding:13px;margin-top:12px;" onclick="showPage('page-admin-login')">⚙️ 관리자 (선생님 전용)</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════ HOME ═══════════════════════ -->
+<div id="page-home" class="page center" style="padding:20px;">
+  <div style="max-width:440px;width:100%;text-align:center;">
+    <div style="font-size:64px;margin-bottom:16px;">🗳️</div>
+    <h1 id="home-title" style="font-size:26px;font-weight:800;margin-bottom:6px;line-height:1.3;"></h1>
+    <div id="home-room-info" style="margin-bottom:24px;"></div>
+    <div style="display:flex;justify-content:center;gap:10px;margin-bottom:32px;flex-wrap:wrap;" id="home-badges"></div>
+    <div class="card" style="margin-bottom:20px;text-align:left;">
+      <div style="font-size:13px;font-weight:700;color:#9ca3af;margin-bottom:14px;">📋 선거 진행 현황</div>
+      <div id="home-status-list"></div>
+    </div>
+    <div class="gap-col">
+      <button class="btn btn-green" id="home-vote-btn" style="font-size:18px;padding:18px 32px;" onclick="goVoterLogin()"></button>
+      <button class="btn btn-ghost" style="font-size:14px;padding:13px;" onclick="goRoomSelect()">🏫 다른 교실 선택</button>
+    </div>
+    <p style="color:#1f2937;font-size:12px;margin-top:20px;" id="home-footer"></p>
+  </div>
+</div>
+
+<!-- ═══════════════════════ VOTER NAME SELECT ═══════════════════════ -->
+<div id="page-voter-login" class="page">
+  <div class="topbar"><div class="topbar-inner">
+    <button onclick="showPage('page-home')" style="background:none;border:none;color:#6b7280;cursor:pointer;font-size:22px;padding:0;line-height:1;">←</button>
+    <div style="flex:1;"><div class="topbar-title" id="voter-topbar-title"></div><div class="topbar-sub" id="voter-topbar-sub"></div></div>
+  </div></div>
+  <div class="content">
+    <div id="voter-login-badge" style="text-align:center;"></div>
+    <div id="device-block-area" style="display:none;"></div>
+    <div id="voter-normal-area">
+      <div class="name-search-wrap"><span class="search-icon">🔍</span>
+        <input type="text" class="name-search-input" id="name-search" placeholder="이름 또는 번호로 검색..." oninput="filterStudentList()"/></div>
+      <div id="name-count" class="name-count"></div>
+      <div class="name-list-container" id="name-list-container"></div>
+      <p style="color:#374151;font-size:12px;text-align:center;">자신의 이름을 찾아 터치해주세요</p>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ VOTE ═══════════════════════ -->
+<div id="page-vote" class="page">
+  <div class="topbar"><div class="topbar-inner">
+    <button onclick="showPage('page-home')" style="background:none;border:none;color:#6b7280;cursor:pointer;font-size:22px;padding:0;line-height:1;">←</button>
+    <div style="flex:1;"><div class="topbar-title" id="vote-topbar-title"></div><div class="topbar-sub" id="vote-topbar-sub"></div></div>
+  </div></div>
+  <div class="content">
+    <div id="vote-candidate-list" class="gap-col"></div>
+    <button class="btn" id="vote-submit-btn" onclick="doSubmitVote()" disabled>후보자를 선택해주세요</button>
+    <p style="color:#374151;font-size:12px;text-align:center;">투표는 한 번만 가능하며 제출 후 변경할 수 없습니다.</p>
+  </div>
+</div>
+
+<!-- ═══════════════════════ DONE ═══════════════════════ -->
+<div id="page-done" class="page center" style="padding:20px;text-align:center;">
+  <canvas class="confetti-canvas" id="confetti-canvas"></canvas>
+  <div><div style="font-size:88px;margin-bottom:18px;">🎉</div>
+    <h2 style="font-size:28px;font-weight:800;margin-bottom:10px;">투표 완료!</h2>
+    <p style="color:#9ca3af;font-size:15px;margin-bottom:6px;" id="done-name"></p>
+    <p style="font-size:13px;margin-bottom:8px;" id="done-pos"></p>
+    <p style="color:#4b5563;font-size:13px;margin-bottom:36px;">다음 선거가 시작되면 다시 투표해 주세요.</p>
+    <button class="btn btn-green" style="width:auto;padding:14px 36px;" onclick="resetVoter()">🏠 홈으로</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════ ADMIN LOGIN ═══════════════════════ -->
+<div id="page-admin-login" class="page center" style="padding:20px;">
+  <div style="max-width:420px;width:100%;" class="card">
+    <button onclick="goRoomSelect()" style="background:none;border:none;color:#6b7280;cursor:pointer;font-size:14px;margin-bottom:16px;padding:0;">← 돌아가기</button>
+    <h2 style="font-size:22px;font-weight:800;margin-bottom:20px;">⚙️ 관리자</h2>
+
+    <!-- ★★★ 교실 생성 폼 (학교/학년/반/이름 분리) ★★★ -->
+    <div class="card" style="border-color:rgba(82,183,136,0.2);margin-bottom:24px;">
+      <div style="font-size:14px;font-weight:800;color:#52b788;margin-bottom:14px;">🆕 새 교실 만들기</div>
+      <div class="gap-col">
+        <div><label class="label">🏫 학교 이름</label><input class="input" id="cr-school" placeholder="예: 서울초등학교"/></div>
+        <div class="gap-row">
+          <div style="flex:1;"><label class="label">📚 학년</label>
+            <select class="input" id="cr-grade">
+              <option value="1학년">1학년</option><option value="2학년">2학년</option>
+              <option value="3학년">3학년</option><option value="4학년">4학년</option>
+              <option value="5학년">5학년</option><option value="6학년" selected>6학년</option>
+            </select>
+          </div>
+          <div style="flex:1;"><label class="label">🏠 반</label>
+            <select class="input" id="cr-class">
+              <option value="1반">1반</option><option value="2반">2반</option>
+              <option value="3반">3반</option><option value="4반">4반</option>
+              <option value="5반">5반</option><option value="6반">6반</option>
+              <option value="7반">7반</option><option value="8반">8반</option>
+              <option value="9반">9반</option><option value="10반">10반</option>
+            </select>
+          </div>
+        </div>
+        <div><label class="label">👨‍🏫 담임 선생님 이름</label><input class="input" id="cr-teacher" placeholder="예: 김선생"/></div>
+        <div><label class="label">📋 선거 제목 (선택)</label><input class="input" id="cr-title" placeholder="예: 2025년 1학기 학급 임원 선거"/></div>
+        <button class="btn btn-green" onclick="doCreateRoom()">🏫 교실 생성하기</button>
+      </div>
+    </div>
+
+    <!-- 기존 교실 로그인 -->
+    <div style="font-size:14px;font-weight:800;color:#9ca3af;margin-bottom:14px;">🔐 기존 교실 관리</div>
+    <div class="gap-col">
+      <div><label class="label">교실 선택</label><select class="input" id="admin-room-select"></select></div>
+      <div><label class="label">비밀번호 (초기: teacher123)</label><input type="password" class="input" id="admin-pw-input" placeholder="비밀번호" onkeydown="if(event.key==='Enter')doAdminLogin()"/></div>
+      <div id="admin-login-error" style="display:none;color:#ff6b6b;font-size:13px;"></div>
+      <button class="btn btn-blue" onclick="doAdminLogin()">로그인</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════ ADMIN ═══════════════════════ -->
+<div id="page-admin" class="page">
+  <div class="topbar"><div class="topbar-inner">
+    <div style="flex:1;"><div class="topbar-title">⚙️ 관리자 패널</div><div class="topbar-sub" id="admin-topbar-sub"></div></div>
+    <button class="btn btn-green" style="width:auto;padding:9px 18px;font-size:13px;" onclick="showPage('page-home')">홈으로</button>
+  </div></div>
+  <div class="content">
+    <!-- ★ 교실 정보 -->
+    <div class="room-info-card" id="admin-room-info"></div>
+
+    <!-- 링크 공유 -->
+    <div class="card">
+      <div class="section-title">🔗 학생 투표 링크</div>
+      <p style="color:#6b7280;font-size:12px;margin-bottom:12px;">아래 링크/QR을 학생들에게 공유하세요.</p>
+      <div class="link-box"><code id="room-link-url"></code><button onclick="copyRoomLink()">복사</button></div>
+      <div style="text-align:center;margin-top:16px;">
+        <img id="room-qr" style="width:180px;height:180px;border-radius:12px;background:#fff;padding:8px;" alt="QR"/>
+        <p style="font-size:11px;color:#6b7280;margin-top:6px;">📱 QR 스캔 → 바로 투표 가능</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">🎬 선거 단계 제어</div>
+      <div id="admin-phase-list"></div>
+      <button class="btn btn-red" style="margin-top:14px;" onclick="doResetAll()">🗑️ 전체 초기화</button>
+    </div>
+    <div class="card">
+      <div class="section-title">📊 실시간 결과</div>
+      <div style="display:flex;gap:6px;margin-bottom:22px;background:rgba(255,255,255,0.04);padding:5px;border-radius:14px;" id="result-tabs"></div>
+      <div id="result-content"></div>
+    </div>
+
+    <!-- ★ 교실 정보 수정 -->
+    <div class="card">
+      <div class="section-title">🏫 교실 정보 수정</div>
+      <div class="gap-col">
+        <div><label class="label">학교 이름</label><input class="input" id="edit-school"/></div>
+        <div class="gap-row">
+          <div style="flex:1;"><label class="label">학년</label><input class="input" id="edit-grade"/></div>
+          <div style="flex:1;"><label class="label">반</label><input class="input" id="edit-class"/></div>
+        </div>
+        <div><label class="label">담임 선생님</label><input class="input" id="edit-teacher"/></div>
+        <div><label class="label">선거 제목</label><input class="input" id="edit-title"/></div>
+        <button class="btn btn-blue" onclick="saveRoomInfo()">💾 저장</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">🔑 비밀번호 변경</div>
+      <div class="gap-col">
+        <div><label class="label">현재 비밀번호</label><input type="password" class="input" id="pw-old"/></div>
+        <div><label class="label">새 비밀번호 (4자 이상)</label><input type="password" class="input" id="pw-new"/></div>
+        <div><label class="label">새 비밀번호 확인</label><input type="password" class="input" id="pw-confirm"/></div>
+        <div id="pw-msg" style="display:none;font-size:13px;padding:10px 14px;border-radius:10px;"></div>
+        <button class="btn btn-blue" onclick="doChangePassword()">🔐 변경</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="section-title">👨‍🎓 학생 명단 관리</div>
+      <div class="gap-col" style="margin-bottom:20px;">
+        <div><label class="label">📝 일괄 등록 (한 줄에 "번호 이름")</label>
+          <textarea class="bulk-input" id="bulk-students" placeholder="1 홍길동
+2 김민수
+3 이서연"></textarea></div>
+        <button class="btn btn-green" onclick="doBulkAddStudents()">📋 일괄 등록</button>
+      </div>
+      <div style="border-top:1px solid rgba(255,255,255,0.06);padding-top:16px;margin-bottom:16px;">
+        <label class="label" style="margin-bottom:10px;">➕ 개별 등록</label>
+        <div class="gap-row">
+          <div style="width:80px;"><input class="input" id="new-student-num" placeholder="번호" style="text-align:center;"/></div>
+          <div style="flex:1;"><input class="input" id="new-student-name" placeholder="이름" onkeydown="if(event.key==='Enter')doAddStudent()"/></div>
+          <button class="btn btn-green" style="width:auto;padding:12px 18px;white-space:nowrap;" onclick="doAddStudent()">추가</button>
+        </div>
+      </div>
+      <div style="border-top:1px solid rgba(255,255,255,0.06);padding-top:16px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+          <span style="font-size:13px;font-weight:700;color:#9ca3af;" id="student-count-label">등록된 학생 (0명)</span>
+          <button onclick="doDeleteAllStudents()" style="background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.25);color:#f87171;border-radius:8px;padding:5px 12px;cursor:pointer;font-size:11px;font-weight:700;font-family:'Nanum Gothic',sans-serif;">전체 삭제</button>
+        </div>
+        <div id="admin-student-list" style="max-height:300px;overflow-y:auto;"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="section-title">➕ 후보자 등록</div>
+      <div class="gap-col">
+        <div class="gap-row">
+          <div style="flex:1;"><label class="label">이름</label><input class="input" id="new-name" placeholder="홍길동"/></div>
+          <div style="flex:1;"><label class="label">직책</label><select class="input" id="new-position"><option value="회장">👑 회장</option><option value="남자부회장">🧑‍💼 남자부회장</option><option value="여자부회장">👩‍💼 여자부회장</option></select></div>
+        </div>
+        <div><label class="label">공약</label><input class="input" id="new-slogan" placeholder="최선을 다하겠습니다!"/></div>
+        <div class="gap-row">
+          <div style="flex:1;"><label class="label">이모지</label><select class="input" id="new-emoji"><option>😊</option><option>😄</option><option>🌟</option><option>🔥</option><option>💪</option><option>🎯</option><option>🌈</option><option>🦁</option><option>🦊</option><option>🐯</option><option>🌺</option><option>⚡</option><option>🚀</option><option>🎨</option><option>🏆</option><option>🎪</option></select></div>
+          <div style="flex:1;"><label class="label">색상</label><input type="color" class="input" id="new-color" value="#52b788" style="height:46px;padding:6px;cursor:pointer;"/></div>
+        </div>
+        <button class="btn btn-green" onclick="doAddCandidate()">후보자 등록</button>
+      </div>
+    </div>
+    <div class="card"><div class="section-title">👥 등록된 후보자</div><div id="admin-candidate-list"></div></div>
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+        <div class="section-title" style="margin:0;" id="log-title">🕵️ 투표 내역</div></div>
+      <div style="overflow-x:auto;"><table id="vote-log-table"><thead><tr><th>번호</th><th>이름</th><th>선거</th><th>투표 후보</th><th>시각</th><th>기기</th><th>핑거프린트</th></tr></thead><tbody id="vote-log-body"></tbody></table></div>
+      <p id="vote-log-empty" style="color:#6b7280;text-align:center;padding:24px 0;font-size:14px;">아직 투표 기록이 없습니다.</p>
+    </div>
+    <div class="card" style="border-color:rgba(239,68,68,0.2);">
+      <div class="section-title" style="color:#f87171;">⚠️ 교실 삭제</div>
+      <p style="color:#6b7280;font-size:12px;margin-bottom:16px;">이 교실의 모든 데이터가 영구 삭제됩니다.</p>
+      <button class="btn btn-red" onclick="doDeleteRoom()">🗑️ 이 교실 완전 삭제</button>
+    </div>
+  </div>
+</div>
+
+<!-- 본인 확인 모달 -->
+<div class="modal-overlay" id="confirm-modal">
+  <div class="modal-box"><div style="font-size:48px;margin-bottom:12px;">👋</div><h3>본인 확인</h3>
+    <p id="confirm-modal-text"></p>
+    <div class="modal-btns"><button class="modal-btn-cancel" onclick="closeConfirmModal()">아니요</button>
+    <button class="modal-btn-confirm" id="confirm-modal-ok" onclick="confirmStudentSelect()">네, 맞아요!</button></div></div>
+</div>
+<div id="toast"></div>
+
+<script>
+const SUPABASE_URL='https://nzydaunlhizmxcliwyvh.supabase.co';
+const SUPABASE_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im56eWRhdW5saGl6bXhjbGl3eXZoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzMyOTU0MjAsImV4cCI6MjA4ODg3MTQyMH0.tmaRjj4V-D8Nqx62ibmuejs4gui_rH_gp5DEcXu2lpI';
+const{createClient}=supabase;const db=createClient(SUPABASE_URL,SUPABASE_KEY);
+const POSITIONS=["회장","남자부회장","여자부회장"];
+const COLORS={"회장":"#FFD93D","남자부회장":"#4D96FF","여자부회장":"#FF6B9D"};
+const EMOJIS={"회장":"👑","남자부회장":"🧑‍💼","여자부회장":"👩‍💼"};
+const MEDALS=["🥇","🥈","🥉"];
+
+let currentRoom=null;let allRooms=[];
+let state={candidates:[],voteLogs:[],students:[]};
+let voter={number:"",name:""};let selectedCandidateId=null;let adminResultTab=0;let pendingStudent=null;
+
+// ── 헬퍼: 교실 표시명 ──
+function roomDisplayName(r){
+  if(!r)return'';
+  const parts=[];
+  if(r.school)parts.push(r.school);
+  if(r.grade)parts.push(r.grade);
+  if(r.class_num)parts.push(r.class_num);
+  return parts.join(' ')||r.id;
+}
+function roomShortName(r){
+  if(!r)return'';
+  const parts=[];if(r.grade)parts.push(r.grade);if(r.class_num)parts.push(r.class_num);
+  return parts.join(' ')||r.id;
+}
+
+// ── URL ──
+function getRoomFromURL(){return new URLSearchParams(location.search).get('room');}
+function setRoomURL(id){const u=new URL(location);u.searchParams.set('room',id);history.replaceState({},'',u);}
+function clearRoomURL(){const u=new URL(location);u.searchParams.delete('room');history.replaceState({},'',u);}
+function getRoomLink(id){const u=new URL(location);u.searchParams.set('room',id);u.hash='';return u.toString();}
+
+// ── 기기 잠금 ──
+function getDeviceInfo(){const ua=navigator.userAgent;let dv="기타";if(/iPhone/.test(ua))dv="iPhone";else if(/iPad/.test(ua))dv="iPad";else if(/Android.*Mobile/.test(ua))dv="Android폰";else if(/Android/.test(ua))dv="Android탭";else if(/Mac/.test(ua))dv="Mac";else if(/Windows/.test(ua))dv="Windows";let br="기타";if(/Edg\//.test(ua))br="Edge";else if(/OPR\//.test(ua))br="Opera";else if(/Chrome\//.test(ua))br="Chrome";else if(/Safari\//.test(ua))br="Safari";else if(/Firefox\//.test(ua))br="Firefox";const sr=`${screen.width}×${screen.height}`;const raw=`${ua}|${sr}|${navigator.language}|${navigator.hardwareConcurrency||0}`;let h=0;for(let i=0;i<raw.length;i++)h=((h<<5)-h+raw.charCodeAt(i))|0;return{device:dv,browser:br,screenRes:sr,fingerprint:Math.abs(h).toString(16).toUpperCase().padStart(8,"0")};}
+function dlk(rid,pos){return`ev_${rid}_${pos}`;}
+function isDeviceVoted(pos){if(!currentRoom)return null;const s=localStorage.getItem(dlk(currentRoom.id,pos));return s?JSON.parse(s):null;}
+function lockDevice(pos,name,num){if(!currentRoom)return;localStorage.setItem(dlk(currentRoom.id,pos),JSON.stringify({name,number:num,time:new Date().toLocaleString('ko-KR')}));}
+function clearDeviceLocks(){if(!currentRoom)return;POSITIONS.forEach(p=>localStorage.removeItem(dlk(currentRoom.id,p)));}
+async function isFpVoted(pos){const fp=getDeviceInfo().fingerprint;const{data}=await db.from('vote_log').select('voter_name,voter_number').eq('room_id',currentRoom.id).eq('position',pos).eq('fingerprint',fp).limit(1).maybeSingle();return data;}
+
+// ── 유틸 ──
+function showPage(id){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById(id).classList.add('active');scrollTo(0,0);}
+function toast(m){const e=document.getElementById('toast');e.textContent=m;e.classList.add('show');setTimeout(()=>e.classList.remove('show'),2500);}
+function getPhase(pos){if(!currentRoom)return"pending";if((currentRoom.closed_positions||[]).includes(pos))return"closed";if(currentRoom.active_position===pos)return"active";return"pending";}
+
+// ══════════════════════════════════════════════════════════════
+// 데이터 로드
+// ══════════════════════════════════════════════════════════════
+async function loadRooms(){const{data}=await db.from('rooms').select('*').order('created_at');allRooms=data||[];renderRoomGrid();renderAdminRoomSelect();}
+async function loadRoomData(){if(!currentRoom)return;const r=currentRoom.id;
+  const[c,l,s]=await Promise.all([db.from('candidates').select('*').eq('room_id',r).order('position').order('name'),db.from('vote_log').select('*').eq('room_id',r).order('voted_at',{ascending:false}),db.from('students').select('*').eq('room_id',r).order('number')]);
+  state.candidates=c.data||[];state.voteLogs=l.data||[];state.students=s.data||[];renderAll();}
+function subscribeRealtime(){db.channel('ch').on('postgres_changes',{event:'*',schema:'public',table:'rooms'},async()=>{await loadRooms();if(currentRoom){const{data}=await db.from('rooms').select('*').eq('id',currentRoom.id).maybeSingle();if(data)currentRoom=data;renderAll();}}).on('postgres_changes',{event:'*',schema:'public',table:'candidates'},()=>{if(currentRoom)loadRoomData();}).on('postgres_changes',{event:'*',schema:'public',table:'vote_log'},()=>{if(currentRoom)loadRoomData();}).on('postgres_changes',{event:'*',schema:'public',table:'students'},()=>{if(currentRoom)loadRoomData();}).subscribe();}
+
+// ══════════════════════════════════════════════════════════════
+// ★★★ ROOM 선택 & 생성 ★★★
+// ══════════════════════════════════════════════════════════════
+function renderRoomGrid(){
+  const grid=document.getElementById('room-grid');const empty=document.getElementById('room-empty');
+  if(allRooms.length===0){grid.innerHTML='';empty.style.display='block';return;}
+  empty.style.display='none';
+  grid.innerHTML=allRooms.map(r=>`<div class="room-card" onclick="enterRoom('${r.id}')">
+    <div class="room-school">${r.school||''}</div>
+    <div class="room-class">${roomShortName(r)}</div>
+    <div class="room-teacher">${r.teacher_name?'👨‍🏫 '+r.teacher_name:''}</div>
+    <div class="room-title">${r.title||''}</div>
+  </div>`).join('');
+}
+function renderAdminRoomSelect(){
+  const sel=document.getElementById('admin-room-select');if(!sel)return;
+  sel.innerHTML=allRooms.length===0?'<option value="">교실 없음 (위에서 생성)</option>'
+    :allRooms.map(r=>`<option value="${r.id}">${roomDisplayName(r)}${r.teacher_name?' ('+r.teacher_name+')':''}</option>`).join('');
+}
+async function enterRoom(id){const r=allRooms.find(x=>x.id===id);if(!r)return;currentRoom=r;setRoomURL(id);await loadRoomData();showPage('page-home');}
+function goRoomSelect(){currentRoom=null;clearRoomURL();showPage('page-room');}
+
+// ★ 교실 생성 (학교/학년/반/이름 분리)
+async function doCreateRoom(){
+  const school=document.getElementById('cr-school').value.trim();
+  const grade=document.getElementById('cr-grade').value;
+  const cls=document.getElementById('cr-class').value;
+  const teacher=document.getElementById('cr-teacher').value.trim();
+  const title=document.getElementById('cr-title').value.trim()||'학급 임원 선거';
+  if(!school){toast("학교 이름을 입력해주세요.");return;}
+  if(!teacher){toast("선생님 이름을 입력해주세요.");return;}
+  // 고유 ID 생성: 학교-학년-반
+  const id=`${school}-${grade}-${cls}`.replace(/\s+/g,'');
+  if(allRooms.find(r=>r.id===id)){toast("이미 동일한 교실이 있습니다.");return;}
+  const{error}=await db.from('rooms').insert({id,school,grade,class_num:cls,teacher_name:teacher,title,admin_password:'teacher123'});
+  if(error){toast("생성 실패: "+error.message);return;}
+  document.getElementById('cr-school').value='';document.getElementById('cr-teacher').value='';document.getElementById('cr-title').value='';
+  await loadRooms();
+  toast(`✅ ${school} ${grade} ${cls} 교실 생성!`);
+}
+
+// ══════════════════════════════════════════════════════════════
+// RENDER
+// ══════════════════════════════════════════════════════════════
+function renderAll(){renderHome();renderAdmin();}
+
+function renderHome(){
+  if(!currentRoom)return;
+  document.getElementById('home-title').textContent=currentRoom.title||'학급 임원 선거';
+  // ★ 교실 정보 표시
+  document.getElementById('home-room-info').innerHTML=`<div style="display:inline-flex;flex-direction:column;align-items:center;gap:4px;">
+    <span style="font-size:13px;color:#9ca3af;">${currentRoom.school||''}</span>
+    <span class="badge" style="color:#52b788;background:rgba(82,183,136,0.12);border:1px solid rgba(82,183,136,0.3);font-size:16px;padding:8px 20px;">🏫 ${roomShortName(currentRoom)}</span>
+    ${currentRoom.teacher_name?`<span style="font-size:12px;color:#6b7280;">👨‍🏫 ${currentRoom.teacher_name} 선생님</span>`:''}</div>`;
+  document.getElementById('home-badges').innerHTML=POSITIONS.map(p=>`<span class="badge" style="color:${COLORS[p]};background:${COLORS[p]}15;border:1px solid ${COLORS[p]}44;">${EMOJIS[p]} ${p}</span>`).join('');
+  const ls=document.getElementById('home-status-list');
+  ls.innerHTML=POSITIONS.map(pos=>{const ph=getPhase(pos);const c=COLORS[pos];const cnt=state.voteLogs.filter(l=>l.position===pos).length;
+    const lb=ph==="closed"?"✅ 완료":ph==="active"?"🔴 진행 중":"⏳ 대기";const dv=isDeviceVoted(pos);
+    const myB=dv?`<span style="font-size:11px;color:#52b788;background:rgba(82,183,136,0.12);padding:3px 10px;border-radius:99px;">✅ 투표함</span>`:"";
+    return`<div style="display:flex;align-items:center;gap:12px;padding:11px 14px;border-radius:14px;background:${ph==="active"?c+"12":"transparent"};border:1.5px solid ${ph==="active"?c+"44":"transparent"};margin-bottom:8px;flex-wrap:wrap;">
+      <span style="font-size:22px;">${EMOJIS[pos]}</span><span style="flex:1;font-weight:700;color:${ph==="active"?c:ph==="closed"?"#9ca3af":"#6b7280"};font-size:15px;">${pos}</span>
+      <span style="font-size:12px;font-weight:700;padding:4px 12px;border-radius:99px;background:${ph==="active"?"rgba(255,100,100,0.15)":ph==="closed"?"rgba(82,183,136,0.12)":"rgba(255,255,255,0.04)"};color:${ph==="active"?"#ff6b6b":ph==="closed"?"#52b788":"#4b5563"};">${lb}</span>
+      ${cnt>0?`<span style="font-size:12px;color:${c};">${cnt}명</span>`:""} ${myB}</div>`;}).join('');
+  const btn=document.getElementById('home-vote-btn');const ap=currentRoom.active_position;
+  if(ap){const c=COLORS[ap];const dv=isDeviceVoted(ap);
+    if(dv){btn.style.background="rgba(82,183,136,0.15)";btn.style.color="#52b788";btn.style.boxShadow="none";btn.textContent=`✅ ${ap} 투표 완료 (${dv.name})`;btn.disabled=true;}
+    else{btn.style.background=`linear-gradient(135deg,${c}cc,${c}88)`;btn.style.color="#000";btn.textContent=`${EMOJIS[ap]} ${ap} 투표하기`;btn.disabled=false;}}
+  else{const ad=(currentRoom.closed_positions||[]).length===POSITIONS.length;btn.style.background="rgba(255,255,255,0.08)";btn.style.color="#9ca3af";btn.style.boxShadow="none";btn.textContent=ad?"🎉 모든 선거 완료":"⏸️ 대기 중";btn.disabled=true;}
+  document.getElementById('home-footer').textContent=`총 ${state.voteLogs.length}건`;
+}
+
+// ── 이름 선택 ──
+async function goVoterLogin(){
+  if(!currentRoom||!currentRoom.active_position)return;const pos=currentRoom.active_position;const c=COLORS[pos];
+  document.getElementById('voter-topbar-title').innerHTML=`<span style="color:${c}">${EMOJIS[pos]} ${pos} 선거</span>`;
+  document.getElementById('voter-login-badge').innerHTML=`<span class="badge" style="color:${c};background:${c}18;border:1px solid ${c}44;font-size:13px;">${roomShortName(currentRoom)} · ${EMOJIS[pos]} ${pos}</span>`;
+  const dv=isDeviceVoted(pos);
+  if(dv){showBlocked(pos,dv);showPage('page-voter-login');return;}
+  const fp=await isFpVoted(pos);
+  if(fp){lockDevice(pos,fp.voter_name,fp.voter_number);showBlocked(pos,{name:fp.voter_name,number:fp.voter_number,time:"이전"});showPage('page-voter-login');return;}
+  document.getElementById('voter-topbar-sub').textContent='내 이름을 찾아 눌러주세요';
+  document.getElementById('device-block-area').style.display='none';document.getElementById('voter-normal-area').style.display='block';
+  document.getElementById('name-search').value='';renderStudentList();showPage('page-voter-login');
+  setTimeout(()=>document.getElementById('name-search').focus(),300);
+}
+function showBlocked(pos,info){document.getElementById('voter-topbar-sub').textContent='이미 투표한 기기';document.getElementById('device-block-area').style.display='block';document.getElementById('voter-normal-area').style.display='none';
+  document.getElementById('device-block-area').innerHTML=`<div class="device-blocked"><div class="icon">🔒</div><h3>이 기기에서 이미 투표했습니다</h3><div class="voted-info">✅ ${info.number}번 ${info.name} · ${info.time||""}</div><p>한 기기에서는 한 번만 투표 가능합니다.</p><button class="btn btn-ghost" style="margin-top:8px;" onclick="showPage('page-home')">← 홈으로</button></div>`;}
+
+async function renderStudentList(f=''){
+  const ct=document.getElementById('name-list-container');const ce=document.getElementById('name-count');const pos=currentRoom.active_position;const col=COLORS[pos];
+  if(state.students.length===0){ct.innerHTML=`<div class="name-empty">📭 학생 명단이 없습니다</div>`;ce.textContent='';return;}
+  const{data:vd}=await db.from('voted_voters').select('voter_key').eq('room_id',currentRoom.id).like('voter_key',`${pos}::%`);const vk=new Set((vd||[]).map(v=>v.voter_key));
+  const fl=state.students.filter(s=>!f||s.name.includes(f)||String(s.number).includes(f));
+  const tv=state.students.filter(s=>vk.has(`${pos}::${s.number}-${s.name}`)).length;
+  ce.innerHTML=`전체 ${state.students.length}명 · <span style="color:#52b788;">투표 ${tv}</span> · <span style="color:${col};">미투표 ${state.students.length-tv}</span>`;
+  if(fl.length===0){ct.innerHTML=`<div class="name-empty">🔍 검색 결과 없음</div>`;return;}
+  ct.innerHTML=fl.map(s=>{const k=`${pos}::${s.number}-${s.name}`;const iv=vk.has(k);
+    return`<div class="name-item ${iv?'voted':''}" onclick="${iv?'alertVoted()':`onStudentClick(${s.number},'${s.name.replace(/'/g,"\\'")}')`}">
+      <div class="name-num" style="background:${iv?'rgba(255,255,255,0.08)':`linear-gradient(135deg,${col}cc,${col}66)`};">${s.number}</div>
+      <div class="name-text" style="${iv?'color:#4b5563;':''}">${s.name}</div>${iv?'<div class="voted-badge">✅ 투표완료</div>':'<div style="color:#374151;font-size:18px;">›</div>'}</div>`;}).join('');
+}
+function filterStudentList(){renderStudentList(document.getElementById('name-search').value.trim());}
+function alertVoted(){toast('⚠️ 이미 투표 완료한 학생입니다.');}
+function onStudentClick(n,nm){pendingStudent={number:String(n),name:nm};const c=COLORS[currentRoom.active_position];
+  document.getElementById('confirm-modal-text').innerHTML=`<span class="highlight" style="color:${c};">${n}번 ${nm}</span><br>학생 본인이 맞습니까?`;
+  document.getElementById('confirm-modal-ok').style.background=`linear-gradient(135deg,${c}cc,${c}88)`;document.getElementById('confirm-modal-ok').style.color='#000';
+  document.getElementById('confirm-modal').classList.add('active');}
+function closeConfirmModal(){document.getElementById('confirm-modal').classList.remove('active');pendingStudent=null;}
+function confirmStudentSelect(){if(!pendingStudent)return;document.getElementById('confirm-modal').classList.remove('active');voter={number:pendingStudent.number,name:pendingStudent.name};pendingStudent=null;renderVotePage();showPage('page-vote');}
+
+// ── 투표 ──
+function renderVotePage(){const pos=currentRoom.active_position;const col=COLORS[pos];
+  document.getElementById('vote-topbar-title').innerHTML=`<span style="color:${col}">${EMOJIS[pos]} ${pos}</span>`;
+  document.getElementById('vote-topbar-sub').textContent=`${voter.number}번 ${voter.name} · 한 명 선택`;
+  selectedCandidateId=null;const btn=document.getElementById('vote-submit-btn');btn.disabled=true;btn.textContent="후보자를 선택해주세요";btn.style.background="rgba(255,255,255,0.08)";btn.style.boxShadow="none";
+  const cs=state.candidates.filter(c=>c.position===pos);const el=document.getElementById('vote-candidate-list');
+  if(cs.length===0){el.innerHTML=`<div class="card" style="text-align:center;color:#6b7280;padding:48px;">🕊️ 후보자 없음</div>`;return;}
+  el.innerHTML=cs.map(c=>`<div class="cand-card" id="cc-${c.id}" onclick="selCand('${c.id}')"><div class="cand-avatar" style="background:linear-gradient(135deg,${c.color}88,${c.color}33);border:2px solid ${c.color}66;">${c.emoji}</div><div style="flex:1;"><div style="font-size:19px;font-weight:800;">${c.name}</div><div style="font-size:13px;color:#9ca3af;margin-top:4px;">${c.slogan}</div></div><div class="cand-check" id="ck-${c.id}"></div></div>`).join('');
+}
+function selCand(id){const pos=currentRoom.active_position;const col=COLORS[pos];
+  state.candidates.filter(c=>c.position===pos).forEach(c=>{const cd=document.getElementById(`cc-${c.id}`);const ck=document.getElementById(`ck-${c.id}`);if(!cd)return;cd.style.background="rgba(255,255,255,0.04)";cd.style.border="2px solid rgba(255,255,255,0.08)";cd.style.transform="scale(1)";cd.style.boxShadow="none";ck.style.background="transparent";ck.style.border="2px solid rgba(255,255,255,0.15)";ck.textContent="";});
+  selectedCandidateId=id;const cd=document.getElementById(`cc-${id}`);const ck=document.getElementById(`ck-${id}`);
+  if(cd){cd.style.background=`linear-gradient(135deg,${col}22,${col}08)`;cd.style.border=`2px solid ${col}`;cd.style.transform="scale(1.025)";cd.style.boxShadow=`0 8px 28px ${col}33`;ck.style.background=col;ck.style.border=`2px solid ${col}`;ck.textContent="✓";}
+  const btn=document.getElementById('vote-submit-btn');btn.disabled=false;btn.textContent="✅ 투표 제출";btn.style.background=`linear-gradient(135deg,${col}cc,${col}88)`;btn.style.color="#000";btn.style.boxShadow=`0 4px 20px ${col}55`;
+}
+async function doSubmitVote(){if(!selectedCandidateId)return;const btn=document.getElementById('vote-submit-btn');btn.disabled=true;btn.textContent="제출 중...";
+  const pos=currentRoom.active_position;const rid=currentRoom.id;
+  if(isDeviceVoted(pos)){toast("이미 투표함");showPage('page-home');renderHome();return;}
+  const key=`${pos}::${voter.number}-${voter.name}`;
+  const{error:dup}=await db.from('voted_voters').insert({position:pos,voter_key:key,room_id:rid});
+  if(dup){toast("이미 투표하셨습니다.");showPage('page-home');return;}
+  const cand=state.candidates.find(c=>c.id===selectedCandidateId);
+  await db.from('candidates').update({votes:cand.votes+1}).eq('id',selectedCandidateId);
+  const dev=getDeviceInfo();const now=new Date();const ts=`${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+  await db.from('vote_log').insert({voter_number:voter.number,voter_name:voter.name,position:pos,voted_for:cand.name,voter_key:key,voted_time:ts,device:dev.device,browser:dev.browser,screen_res:dev.screenRes,fingerprint:dev.fingerprint,room_id:rid});
+  lockDevice(pos,voter.name,voter.number);
+  const col=COLORS[pos];document.getElementById('done-name').textContent=`${voter.name} 학생, 소중한 한 표 감사합니다.`;
+  document.getElementById('done-pos').innerHTML=`<span style="color:${col};font-weight:700;">${EMOJIS[pos]} ${pos}</span> · ${roomShortName(currentRoom)}`;
+  showPage('page-done');launchConfetti();}
+function resetVoter(){voter={number:"",name:""};selectedCandidateId=null;showPage('page-home');}
+
+// ══════════════════════════════════════════════════════════════
+// ADMIN
+// ══════════════════════════════════════════════════════════════
+function renderAdmin(){if(!currentRoom)return;
+  document.getElementById('admin-topbar-sub').textContent=`${roomDisplayName(currentRoom)} · ${currentRoom.active_position?'🔴 '+currentRoom.active_position:(currentRoom.closed_positions||[]).length===POSITIONS.length?"✅ 완료":"⏸️ 대기"}`;
+  // ★ 교실 정보 카드
+  document.getElementById('admin-room-info').innerHTML=`
+    <div style="display:flex;align-items:center;gap:16px;">
+      <div style="font-size:36px;">🏫</div>
+      <div><div style="font-size:11px;color:#6b7280;">교실 정보</div>
+        <div style="font-size:18px;font-weight:800;color:#f0f0f0;">${currentRoom.school||''} ${roomShortName(currentRoom)}</div>
+        ${currentRoom.teacher_name?`<div style="font-size:13px;color:#52b788;margin-top:2px;">👨‍🏫 ${currentRoom.teacher_name} 선생님</div>`:''}</div></div>`;
+  // 교실 정보 수정 폼 채우기
+  document.getElementById('edit-school').value=currentRoom.school||'';
+  document.getElementById('edit-grade').value=currentRoom.grade||'';
+  document.getElementById('edit-class').value=currentRoom.class_num||'';
+  document.getElementById('edit-teacher').value=currentRoom.teacher_name||'';
+  document.getElementById('edit-title').value=currentRoom.title||'';
+  // 링크 & QR
+  const link=getRoomLink(currentRoom.id);document.getElementById('room-link-url').textContent=link;
+  document.getElementById('room-qr').src=`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(link)}`;
+  renderPhaseList();renderResults();renderCandList();renderVoteLog();renderStudentAdmin();}
+function copyRoomLink(){navigator.clipboard.writeText(getRoomLink(currentRoom.id)).then(()=>toast("📋 링크 복사!"));}
+
+function renderPhaseList(){const el=document.getElementById('admin-phase-list');const nx=POSITIONS.find(p=>getPhase(p)==="pending");
+  el.innerHTML=POSITIONS.map(pos=>{const ph=getPhase(pos);const c=COLORS[pos];const cnt=state.voteLogs.filter(l=>l.position===pos).length;const isN=pos===nx&&!currentRoom.active_position;
+    const st=ph==="active"?`<span style="color:${c};font-size:12px;">🔴 진행 · ${cnt}명</span>`:ph==="closed"?`<span style="color:#52b788;font-size:12px;">✅ 완료 · ${cnt}명</span>`:isN?`<span style="color:#9ca3af;font-size:12px;">다음 예정</span>`:`<span style="color:#4b5563;font-size:12px;">대기</span>`;
+    const ac=ph==="pending"&&isN?`<button onclick="doOpen('${pos}')" style="background:linear-gradient(135deg,${c}cc,${c}88);border:none;border-radius:10px;padding:9px 18px;color:#000;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap;font-family:'Nanum Gothic';">▶ 시작</button>`
+      :ph==="active"?`<button onclick="doClose()" style="background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.4);border-radius:10px;padding:9px 18px;color:#f87171;font-size:13px;font-weight:800;cursor:pointer;white-space:nowrap;font-family:'Nanum Gothic';">⏹ 종료</button>`
+      :ph==="closed"?`<span style="font-size:12px;color:#52b788;background:rgba(82,183,136,0.1);padding:6px 12px;border-radius:8px;">완료</span>`:`<span style="font-size:12px;color:#374151;background:rgba(255,255,255,0.04);padding:6px 12px;border-radius:8px;">대기</span>`;
+    return`<div class="phase-row" style="background:${ph==="active"?c+"12":"rgba(255,255,255,0.03)"};border-color:${ph==="active"?c+"55":"rgba(255,255,255,0.06)"};"><span style="font-size:26px;">${EMOJIS[pos]}</span><div style="flex:1;"><div style="font-weight:800;color:${ph==="active"?c:ph==="closed"?"#6b7280":"#f0f0f0"};font-size:16px;">${pos}</div><div style="margin-top:2px;">${st}</div></div>${ac}</div>`;}).join('');}
+
+function renderResults(){const te=document.getElementById('result-tabs');
+  te.innerHTML=POSITIONS.map((pos,i)=>{const a=i===adminResultTab;const c=COLORS[pos];const p=getPhase(pos);
+    return`<button onclick="setRT(${i})" style="flex:1;padding:9px 6px;border:none;cursor:pointer;background:${a?c+"22":"transparent"};border-radius:10px;outline:${a?`2px solid ${c}55`:"none"};display:flex;flex-direction:column;align-items:center;gap:3px;font-family:'Nanum Gothic';">
+      <span style="font-size:18px;">${p==="closed"?"✅":EMOJIS[pos]}</span><span style="font-size:11px;font-weight:${a?800:600};color:${a?c:"#6b7280"};">${pos}</span></button>`;}).join('');
+  const pos=POSITIONS[adminResultTab];const col=COLORS[pos];const ph=getPhase(pos);
+  const cs=[...state.candidates.filter(c=>c.position===pos)].sort((a,b)=>b.votes-a.votes);const tot=cs.reduce((s,c)=>s+c.votes,0);const ce=document.getElementById('result-content');
+  if(ph==="pending"||cs.length===0){ce.innerHTML=`<div style="text-align:center;color:#4b5563;padding:32px;">${ph==="pending"?"⏳ 시작 전":"📭 후보자 없음"}</div>`;return;}
+  ce.innerHTML=`<div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;"><div style="width:4px;height:20px;border-radius:3px;background:${col};"></div><span style="font-weight:800;color:${col};">${EMOJIS[pos]} ${pos}</span><span style="font-size:12px;color:#6b7280;">총 ${tot}표</span>${ph==="active"?`<span style="font-size:11px;color:#ff6b6b;background:rgba(255,100,100,0.1);padding:2px 8px;border-radius:99px;">🔴 진행 중</span>`:""}</div>
+    ${cs.map((c,i)=>{const pct=tot>0?Math.round(c.votes/tot*100):0;const bar=i===0?col:i===1?"#4D96FF":"#FF9A3C";
+    return`<div class="result-bar-wrap"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;"><div style="display:flex;align-items:center;gap:10px;">${i<3?`<span style="font-size:20px;">${MEDALS[i]}</span>`:""}<span style="font-size:16px;font-weight:700;">${c.name}</span><span style="font-size:12px;color:#6b7280;">${c.slogan}</span></div><span style="font-size:17px;font-weight:700;color:${bar};">${c.votes}표 (${pct}%)</span></div><div class="result-bar-bg"><div class="result-bar-fill" style="width:${pct}%;background:linear-gradient(90deg,${bar},${bar}88);"></div></div></div>`;}).join('')}`;}
+function setRT(i){adminResultTab=i;renderResults();}
+function renderCandList(){document.getElementById('admin-candidate-list').innerHTML=POSITIONS.map(pos=>{const c=COLORS[pos];const ls=state.candidates.filter(x=>x.position===pos);return`<div style="margin-bottom:22px;"><div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;"><div style="width:3px;height:18px;border-radius:3px;background:${c};"></div><span style="font-size:14px;font-weight:800;color:${c};">${EMOJIS[pos]} ${pos} (${ls.length}명)</span></div>${ls.length===0?'<p style="color:#374151;font-size:13px;margin-left:11px;">없음</p>':ls.map(x=>`<div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.04);"><span style="font-size:22px;">${x.emoji}</span><div style="flex:1;"><div style="font-weight:700;font-size:14px;">${x.name}</div><div style="color:#6b7280;font-size:12px;">${x.slogan}</div></div><div style="color:#52b788;font-weight:700;margin-right:6px;">${x.votes}표</div><button onclick="delCand('${x.id}')" style="background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.25);color:#f87171;border-radius:8px;padding:5px 11px;cursor:pointer;font-size:12px;font-family:'Nanum Gothic';">삭제</button></div>`).join('')}</div>`;}).join('');}
+function renderVoteLog(){const ls=state.voteLogs;document.getElementById('log-title').textContent=`🕵️ 투표 내역 (${ls.length}건)`;const tb=document.getElementById('vote-log-body');const em=document.getElementById('vote-log-empty');
+  if(ls.length===0){tb.innerHTML='';em.style.display='block';document.getElementById('vote-log-table').style.display='none';return;}
+  em.style.display='none';document.getElementById('vote-log-table').style.display='table';
+  tb.innerHTML=ls.map(l=>{const c=COLORS[l.position]||"#52b788";return`<tr><td style="color:#d1d5db;font-weight:700;">${l.voter_number}번</td><td style="font-weight:700;">${l.voter_name}</td><td><span class="tag" style="color:${c};background:${c}15;">${l.position}</span></td><td style="font-weight:700;">${l.voted_for}</td><td style="color:#6b7280;font-size:12px;">${l.voted_time||""}</td><td style="color:#9ca3af;font-size:12px;">${l.device||""}</td><td><span class="mono" style="color:#4D96FF;background:rgba(77,150,255,0.1);">${l.fingerprint||""}</span></td></tr>`;}).join('');}
+function renderStudentAdmin(){document.getElementById('student-count-label').textContent=`등록된 학생 (${state.students.length}명)`;const el=document.getElementById('admin-student-list');
+  if(state.students.length===0){el.innerHTML=`<p style="color:#4b5563;font-size:13px;text-align:center;padding:20px;">학생 없음</p>`;return;}
+  el.innerHTML=state.students.map(s=>`<div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.04);"><div class="name-num" style="background:linear-gradient(135deg,#52b78899,#2d6a4f99);width:30px;height:30px;font-size:12px;">${s.number}</div><span style="flex:1;font-weight:700;font-size:14px;">${s.name}</span><button onclick="delStd('${s.id}')" style="background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.25);color:#f87171;border-radius:8px;padding:4px 10px;cursor:pointer;font-size:11px;font-family:'Nanum Gothic';">삭제</button></div>`).join('');}
+
+// ══════════════════════════════════════════════════════════════
+// ADMIN ACTIONS
+// ══════════════════════════════════════════════════════════════
+async function doOpen(p){if(!confirm(`"${p}" 선거 시작?`))return;await db.from('rooms').update({active_position:p}).eq('id',currentRoom.id);currentRoom.active_position=p;renderAll();}
+async function doClose(){if(!currentRoom.active_position)return;if(!confirm(`"${currentRoom.active_position}" 종료?`))return;const nc=[...(currentRoom.closed_positions||[]),currentRoom.active_position];await db.from('rooms').update({active_position:null,closed_positions:nc}).eq('id',currentRoom.id);currentRoom.active_position=null;currentRoom.closed_positions=nc;renderAll();}
+async function doResetAll(){if(!confirm("이 교실 투표 데이터 전체 초기화?"))return;const r=currentRoom.id;await db.from('rooms').update({active_position:null,closed_positions:[]}).eq('id',r);await db.from('candidates').update({votes:0}).eq('room_id',r);await db.from('vote_log').delete().eq('room_id',r);await db.from('voted_voters').delete().eq('room_id',r);clearDeviceLocks();currentRoom.active_position=null;currentRoom.closed_positions=[];await loadRoomData();toast("초기화 완료!");}
+async function doDeleteRoom(){if(!confirm(`"${roomDisplayName(currentRoom)}" 교실을 완전 삭제?`))return;const r=currentRoom.id;await db.from('vote_log').delete().eq('room_id',r);await db.from('voted_voters').delete().eq('room_id',r);await db.from('candidates').delete().eq('room_id',r);await db.from('students').delete().eq('room_id',r);await db.from('rooms').delete().eq('id',r);clearDeviceLocks();currentRoom=null;clearRoomURL();await loadRooms();toast("삭제 완료!");showPage('page-room');}
+async function saveRoomInfo(){
+  const school=document.getElementById('edit-school').value.trim();
+  const grade=document.getElementById('edit-grade').value.trim();
+  const cls=document.getElementById('edit-class').value.trim();
+  const teacher=document.getElementById('edit-teacher').value.trim();
+  const title=document.getElementById('edit-title').value.trim();
+  await db.from('rooms').update({school,grade,class_num:cls,teacher_name:teacher,title}).eq('id',currentRoom.id);
+  currentRoom.school=school;currentRoom.grade=grade;currentRoom.class_num=cls;currentRoom.teacher_name=teacher;currentRoom.title=title;
+  renderAll();await loadRooms();toast("💾 교실 정보 저장!");}
+async function doChangePassword(){const o=document.getElementById('pw-old').value,n=document.getElementById('pw-new').value,c=document.getElementById('pw-confirm').value,m=document.getElementById('pw-msg');
+  const sh=(t,ok)=>{m.textContent=t;m.style.display='block';m.style.color=ok?"#6ee7b7":"#ff6b6b";m.style.background=ok?"rgba(110,231,183,0.1)":"rgba(255,107,107,0.1)";};
+  if(!o||!n||!c){sh("모든 항목 입력",false);return;}if(o!==currentRoom.admin_password){sh("현재 비밀번호 틀림",false);return;}if(n.length<4){sh("4자 이상",false);return;}if(n!==c){sh("불일치",false);return;}
+  await db.from('rooms').update({admin_password:n}).eq('id',currentRoom.id);currentRoom.admin_password=n;
+  document.getElementById('pw-old').value='';document.getElementById('pw-new').value='';document.getElementById('pw-confirm').value='';sh("✅ 변경 완료!",true);setTimeout(()=>m.style.display='none',3000);}
+async function doAddCandidate(){const nm=document.getElementById('new-name').value.trim();if(!nm){toast("이름 필요");return;}
+  await db.from('candidates').insert({id:Date.now().toString(),name:nm,position:document.getElementById('new-position').value,slogan:document.getElementById('new-slogan').value.trim()||"최선을 다하겠습니다!",emoji:document.getElementById('new-emoji').value,color:document.getElementById('new-color').value,votes:0,room_id:currentRoom.id});
+  document.getElementById('new-name').value='';document.getElementById('new-slogan').value='';toast(`${nm} 등록!`);}
+async function delCand(id){if(!confirm("삭제?"))return;await db.from('candidates').delete().eq('id',id);}
+async function doAddStudent(){const num=parseInt(document.getElementById('new-student-num').value),nm=document.getElementById('new-student-name').value.trim();if(!num||!nm){toast("번호와 이름 필요");return;}
+  await db.from('students').insert({number:num,name:nm,room_id:currentRoom.id});await loadRoomData();document.getElementById('new-student-num').value='';document.getElementById('new-student-name').value='';toast(`${nm} 등록!`);}
+async function doBulkAddStudents(){const tx=document.getElementById('bulk-students').value.trim();if(!tx){toast("명단 입력");return;}
+  const ls=tx.split('\n').map(l=>l.trim()).filter(l=>l);const ns=[];for(const l of ls){const m=l.match(/^(\d+)\s+(.+)$/);if(m)ns.push({number:parseInt(m[1]),name:m[2].trim(),room_id:currentRoom.id});}
+  if(ns.length===0){toast("형식 오류");return;}const ek=new Set(state.students.map(s=>`${s.number}-${s.name}`));const ins=ns.filter(s=>!ek.has(`${s.number}-${s.name}`));
+  if(ins.length>0)await db.from('students').insert(ins);await loadRoomData();document.getElementById('bulk-students').value='';toast(`${ins.length}명 등록!`);}
+async function delStd(id){await db.from('students').delete().eq('id',id);await loadRoomData();}
+async function doDeleteAllStudents(){if(!confirm("학생 전체 삭제?"))return;await db.from('students').delete().eq('room_id',currentRoom.id);await loadRoomData();toast("삭제 완료");}
+function doAdminLogin(){const sr=document.getElementById('admin-room-select').value;const pw=document.getElementById('admin-pw-input').value;const err=document.getElementById('admin-login-error');
+  if(!sr){err.textContent="교실을 먼저 생성해주세요.";err.style.display='block';return;}const rm=allRooms.find(r=>r.id===sr);if(!rm){err.textContent="교실 없음";err.style.display='block';return;}
+  if(pw!==(rm.admin_password||'teacher123')){err.textContent="비밀번호 틀림";err.style.display='block';return;}
+  err.style.display='none';document.getElementById('admin-pw-input').value='';currentRoom=rm;setRoomURL(rm.id);
+  loadRoomData().then(()=>{showPage('page-admin');renderAdmin();});}
+
+function launchConfetti(){const cv=document.getElementById('confetti-canvas');cv.width=innerWidth;cv.height=innerHeight;const ctx=cv.getContext('2d');
+  const ps=Array.from({length:120},()=>({x:Math.random()*cv.width,y:Math.random()*cv.height-cv.height,w:Math.random()*10+5,h:Math.random()*6+3,color:["#FF6B6B","#FFD93D","#6BCB77","#4D96FF","#C77DFF","#FF9A3C"][~~(Math.random()*6)],rot:Math.random()*360,speed:Math.random()*3+1,rs:(Math.random()-.5)*4}));
+  let done=false;setTimeout(()=>done=true,4000);(function go(){if(done){ctx.clearRect(0,0,cv.width,cv.height);return;}ctx.clearRect(0,0,cv.width,cv.height);ps.forEach(p=>{ctx.save();ctx.translate(p.x+p.w/2,p.y+p.h/2);ctx.rotate(p.rot*Math.PI/180);ctx.fillStyle=p.color;ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h);ctx.restore();p.y+=p.speed;p.rot+=p.rs;if(p.y>cv.height)p.y=-20;});requestAnimationFrame(go);})();}
+
+(async function init(){await loadRooms();subscribeRealtime();const ur=getRoomFromURL();if(ur){const r=allRooms.find(x=>x.id===ur);if(r){currentRoom=r;await loadRoomData();showPage('page-home');}}})();
+</script>
+</body>
+</html>
